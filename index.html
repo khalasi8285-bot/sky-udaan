@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sky Udaan - Learning Game</title>
+<style>
+:root{--bg:#0b1020;--card:#151d33;--line:#2a3555;--text:#eef2ff;--mute:#9aa6c7;--gold:#e9c46a;--green:#22a861;--orange:#e8890c;--red:#e5484d}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--text);font:15px/1.4 system-ui,sans-serif;min-height:100vh}
+.wrap{max-width:980px;margin:auto;padding:12px}
+header{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 0 10px}
+h1{font:700 22px Georgia,serif;color:var(--gold)}
+.note{color:var(--mute);font-size:12px;text-align:center;padding:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.auth{max-width:380px;margin:24px auto}
+.tabs{display:flex;gap:8px;margin-bottom:12px}.tabs button{flex:1}
+input{width:100%;background:#0d1428;border:1px solid var(--line);color:var(--text);border-radius:10px;padding:11px;font-size:16px}
+.auth input{margin-bottom:10px}
+button{background:#26314f;color:var(--text);border:0;border-radius:10px;padding:11px 14px;font-weight:700;font-size:15px;cursor:pointer}
+button:disabled{opacity:.45;cursor:default}
+.gold{background:var(--gold);color:#1b1503}.wide{width:100%}
+.hide{display:none!important}
+#hist{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px}
+#hist span{flex:none;border-radius:20px;padding:3px 10px;font-weight:700;font-size:13px;color:#fff}
+.stage{position:relative;height:clamp(220px,45vw,400px);border-radius:14px;overflow:hidden;border:1px solid var(--line);background:radial-gradient(circle at 0 100%,#26346a,#090d1b 70%)}
+canvas{width:100%;height:100%;display:block;transition:filter .3s}
+.stage.wait canvas{filter:blur(7px)}
+.stage.boom{animation:shake .5s;border-color:var(--red);box-shadow:inset 0 0 90px rgba(229,72,77,.7)}
+.stage.boom #big{color:var(--red)!important;text-shadow:0 0 24px var(--red);animation:pop .4s}
+@keyframes shake{0%,100%{transform:none}20%{transform:translate(-10px,4px)}40%{transform:translate(9px,-5px)}60%{transform:translate(-6px,-3px)}80%{transform:translate(4px,3px)}}
+@keyframes pop{from{transform:scale(1.8)}to{transform:scale(1)}}
+.over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;pointer-events:none}
+#big{font-size:clamp(44px,13vw,84px);font-weight:800;font-variant-numeric:tabular-nums}
+#sub{color:var(--mute)}
+.bets{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-top:10px}
+.row{display:flex;gap:6px;margin-bottom:8px;align-items:center}
+.row button{padding:8px 12px}
+.chips button{flex:1;font-size:13px;padding:6px}
+label{font-size:13px;color:var(--mute);display:flex;gap:6px;align-items:center;flex:none}
+label input{width:18px;height:18px}
+.act{width:100%;min-height:54px;background:var(--green)}
+.act.cash{background:var(--orange)}.act.cancel{background:var(--red)}
+#msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#fff;color:#111;border-radius:10px;padding:10px 16px;width:max-content;max-width:92vw;z-index:9;font-weight:600}
+.scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>&#9992; Sky Udaan</h1>
+  <div id="who" class="hide"><span id="uname"></span> &nbsp;<b id="bal" style="color:var(--gold)"></b> &nbsp;<button id="logout">Logout</button></div>
+</header>
+
+<section id="auth" class="card auth hide">
+  <div class="tabs"><button id="tLogin" class="gold">Login</button><button id="tReg">Registration</button></div>
+  <form id="fLogin">
+    <input name="phone" inputmode="numeric" maxlength="10" placeholder="Mobile number" required>
+    <input name="password" type="password" placeholder="Password" required>
+    <button class="gold wide">Login</button>
+  </form>
+  <form id="fPhone" class="hide">
+    <input name="name" placeholder="Aapka naam" maxlength="30" required>
+    <input name="phone" inputmode="numeric" maxlength="10" placeholder="Mobile number" required>
+    <button class="gold wide">OTP bhejo</button>
+  </form>
+  <form id="fOtp" class="hide">
+    <p id="otpInfo" style="margin-bottom:8px"></p>
+    <input name="otp" inputmode="numeric" maxlength="6" placeholder="6 digit OTP" required>
+    <button class="gold wide">OTP confirm karo</button>
+  </form>
+  <form id="fPass" class="hide">
+    <p style="margin-bottom:8px">&#10003; OTP sahi hai. Naya password banao.</p>
+    <input name="password" type="password" placeholder="Naya password (6+)" minlength="6" required>
+    <input name="confirm" type="password" placeholder="Confirm password" minlength="6" required>
+    <button class="gold wide">Confirm aur start karo</button>
+  </form>
+</section>
+
+<section id="game" class="hide">
+  <div id="hist"></div>
+  <div class="stage" id="stage"><canvas id="cv"></canvas><div class="over"><div id="big"></div><div id="sub"></div></div></div>
+  <div class="bets" id="bets"></div>
+</section>
+
+<section id="adminLogin" class="card auth hide">
+  <h3 style="margin-bottom:10px">Admin Login</h3>
+  <form id="fAdmin">
+    <input name="username" placeholder="Admin ID" required>
+    <input name="password" type="password" placeholder="Admin password" required>
+    <button class="gold wide">Login</button>
+  </form>
+</section>
+<section id="admin" class="card hide"><p id="stats"></p><div class="scroll"><table id="tbl"></table></div></section>
+
+<p class="note">Sirf sikhne aur manoranjan ke liye. Coins nakli hain: na khareede ja sakte hain, na paise me badle ja sakte hain.</p>
+</div>
+<div id="msg" class="hide"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const isAdmin = location.pathname === '/admin';
+const KEY = isAdmin ? 'adminToken' : 'token';
+let token = null; try { token = localStorage.getItem(KEY); } catch {}
+let st = null, me = null, startAt = 0, ticket = '', reg = {}, abort = null, msgT;
+const setToken = t => { token = t; try { t ? localStorage.setItem(KEY, t) : localStorage.removeItem(KEY); } catch {} };
+const show = (id, on) => $(id).classList.toggle('hide', !on);
+function toast(t) { $('msg').textContent = t; show('msg', true); clearTimeout(msgT); msgT = setTimeout(() => show('msg', false), 3000); }
+
+async function call(name, body = {}) {
+  const r = await fetch('/api/' + name, { method: 'POST', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify(body) });
+  const j = await r.json().catch(() => ({ error: 'Server se jawab nahi mila' }));
+  if (!r.ok) { if (r.status === 401) logout(); throw new Error(j.error); }
+  return j;
+}
+function form(id, fn) {
+  $(id).onsubmit = async e => {
+    e.preventDefault();
+    const btn = e.target.querySelector('button'); btn.disabled = true;
+    try { await fn(Object.fromEntries(new FormData(e.target))); }
+    catch (err) { toast(err.message); }
+    btn.disabled = false;
+  };
+}
+function step(f) { ['fLogin', 'fPhone', 'fOtp', 'fPass'].forEach(x => show(x, x === f)); $('tLogin').className = f === 'fLogin' ? 'gold' : ''; $('tReg').className = f === 'fLogin' ? '' : 'gold'; }
+$('tLogin').onclick = () => step('fLogin');
+$('tReg').onclick = () => step('fPhone');
+form('fLogin', async d => { setToken((await call('login', d)).token); enter(); });
+form('fPhone', async d => {
+  const r = await call('send-otp', d); reg = d; step('fOtp');
+  $('otpInfo').textContent = r.demoOtp ? 'DEMO mode: aapka OTP hai ' + r.demoOtp : d.phone + ' par OTP bheja gaya';
+});
+form('fOtp', async d => { ticket = (await call('verify-otp', { phone: reg.phone, otp: d.otp })).ticket; step('fPass'); });
+form('fPass', async d => { setToken((await call('register', { phone: reg.phone, ticket, ...d })).token); enter(); });
+
+function logout() {
+  setToken(null); abort?.abort(); abort = null; me = st = null;
+  show('game', false); show('who', false); show('admin', false);
+  show(isAdmin ? 'adminLogin' : 'auth', true);
+}
+$('logout').onclick = logout;
+
+async function connect() {
+  abort?.abort(); const ctl = abort = new AbortController();
+  try {
+    const r = await fetch('/api/stream', { headers: { Authorization: 'Bearer ' + token }, signal: ctl.signal });
+    if (r.status === 401) return logout();
+    const reader = r.body.getReader(), dec = new TextDecoder(); let buf = '';
+    for (;;) {
+      const { value, done } = await reader.read(); if (done) break;
+      buf += dec.decode(value, { stream: true });
+      const lines = buf.split('\n'); buf = lines.pop();
+      for (const l of lines) {
+        const m = JSON.parse(l);
+        if (m.type === 'state') onState(m.data); else onMe(m.data);
+      }
+    }
+  } catch {}
+  if (token && abort === ctl) setTimeout(connect, 1500);
+}
+function onState(s) {
+  const changed = !st || st.round !== s.round || st.phase !== s.phase;
+  st = s; startAt = performance.now() - s.elapsed;
+  if (!changed) return;
+  if (s.phase === 'waiting' && me) me.bets = {};
+  $('hist').replaceChildren(...s.history.map(x => { const e = document.createElement('span'); e.textContent = x.toFixed(2) + 'x'; e.style.background = color(x); return e; }));
+}
+function onMe(d) {
+  for (const p in d.bets) if (d.bets[p].out && !me?.bets[p]?.out) toast('Jeet! ' + d.bets[p].out.toFixed(2) + 'x par ' + d.bets[p].win + ' coins');
+  me = d; $('uname').textContent = d.name; $('bal').textContent = d.balance.toLocaleString('en-IN') + ' coins';
+}
+// 5x tak green, uske baad dheere dheere purple
+function color(x) { const t = Math.min(Math.max((x - 5) / 15, 0), 1); return `hsl(${145 + t * 135},65%,38%)`; }
+
+const panels = [0, 1, 2].map(p => {
+  const el = document.createElement('div'); el.className = 'card';
+  el.innerHTML = `<div class="row"><button class="minus">-</button><input class="amt" type="number" inputmode="numeric" value="100" min="10" max="5000"><button class="plus">+</button></div>
+  <div class="row chips">${[100, 200, 500, 1000].map(v => `<button data-v="${v}">${v}</button>`).join('')}</div>
+  <div class="row"><label><input type="checkbox" class="autobet">Auto bet (har round)</label></div>
+  <div class="row"><label><input type="checkbox" class="on">Auto cashout</label><input class="auto" type="number" inputmode="decimal" step="0.1" min="1.01" value="2.00" disabled></div>
+  <button class="act"></button>`;
+  $('bets').append(el);
+  const q = s => el.querySelector(s), amt = q('.amt'), act = q('.act');
+  q('.minus').onclick = () => amt.value = Math.max(10, +amt.value - 10);
+  q('.plus').onclick = () => amt.value = Math.min(5000, +amt.value + 10);
+  el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => amt.value = b.dataset.v);
+  q('.on').onchange = e => q('.auto').disabled = !e.target.checked;
+  let busy = false, lastRound = 0;
+  const place = () => call('bet', { panel: p, amount: +amt.value, auto: q('.on').checked ? +q('.auto').value : null });
+  // Auto bet: har naye round me ek baar apne aap bet lagata hai
+  const autoBet = async () => {
+    const box = q('.autobet');
+    if (!box.checked || busy || !me || st.phase !== 'waiting' || lastRound === st.round) return;
+    const el = performance.now() - startAt;
+    if (el < CRASH_MS || el > st.waitMs - 500) return;
+    lastRound = st.round;
+    if (me.round === st.round && me.bets[p]) return;
+    busy = true;
+    try { await place(); }
+    catch (e) { if (!e.message.includes('lag chuki')) { box.checked = false; toast('Auto bet band: ' + e.message); } }
+    busy = false;
+  };
+  act.onclick = async () => {
+    if (busy) return; busy = true;
+    lastRound = st.round;   // cancel karne par isi round me dobara nahi lagegi
+    try {
+      const b = me.bets[p];
+      if (!b || me.round !== st.round) await place();
+      else await call(st.phase === 'waiting' ? 'cancel' : 'cashout', { panel: p });
+    } catch (e) { toast(e.message); }
+    busy = false;
+  };
+  return { act, p, autoBet };
+});
+
+const cv = $('cv'), g = cv.getContext('2d');
+const CRASH_MS = 2000;   // crash ke baad itni der sirf crash dikhega
+function explode(W, H, el) {
+  const k = Math.min(Math.log(st.crash) / st.speed / 6, 1);
+  const x = 30 + k * (W - 90), y = H - 30 - k * k * (H - 90), t = el / CRASH_MS;
+  g.beginPath(); g.moveTo(0, H); g.quadraticCurveTo(x * .6, H, x, y); g.strokeStyle = 'rgba(229,72,77,' + (1 - t) + ')'; g.lineWidth = 3; g.stroke();
+  g.globalAlpha = 1 - t;
+  for (let i = 0; i < 28; i++) {
+    const a = i * 2.4, r = t * (50 + (i % 5) * 30);
+    g.fillStyle = ['#e5484d', '#ff8a3d', '#ffd166'][i % 3];
+    g.beginPath(); g.arc(x + Math.cos(a) * r, y + Math.sin(a) * r + t * t * 60, 3 + i % 4, 0, 7); g.fill();
+  }
+  plane(x + t * 40, y + t * t * (H - y + 40), Math.min(1, W / 500) + .1, t * 7);   // ghoomta hua girta plane
+  g.globalAlpha = 1;
+}
+function plane(x, y, s, a) {
+  g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s); g.fillStyle = '#e9c46a';
+  g.beginPath(); g.ellipse(0, 0, 32, 7, 0, 0, 7); g.fill();
+  g.beginPath(); g.moveTo(8, 0); g.lineTo(-10, 25); g.lineTo(-18, 25); g.lineTo(-8, 0); g.lineTo(-18, -25); g.lineTo(-10, -25); g.fill();
+  g.beginPath(); g.moveTo(-22, 0); g.lineTo(-34, -15); g.lineTo(-28, -15); g.lineTo(-14, 0); g.fill();
+  g.restore();
+}
+function draw() {
+  requestAnimationFrame(draw);
+  if (!st) return;
+  const W = cv.clientWidth, H = cv.clientHeight, d = devicePixelRatio || 1;
+  if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) { cv.width = Math.round(W * d); cv.height = Math.round(H * d); }
+  g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, W, H);
+  const el = performance.now() - startAt, flying = st.phase === 'flying';
+  const m = flying ? Math.max(1, Math.floor(Math.exp(st.speed * el / 1000) * 100) / 100) : 1;
+  const k = flying ? Math.min(el / 6000, 1) : .6;
+  const crashing = !flying && !!st.crash && el < CRASH_MS;
+  const x = 30 + k * (W - 90), bob = flying && k === 1 ? Math.sin(el / 350) * 10 : 0;
+  const y = H - 30 - k * k * (H - 90) + bob;
+  if (crashing) explode(W, H, el);
+  else {
+    g.beginPath(); g.moveTo(0, H); g.quadraticCurveTo(x * .6, H, x, y); g.strokeStyle = '#e5484d'; g.lineWidth = 3; g.stroke();
+    g.lineTo(x, H); g.fillStyle = 'rgba(229,72,77,.18)'; g.fill();
+    plane(x + 12, y - 4, Math.min(1, W / 500) + .1, -.25 * k);
+  }
+  $('stage').classList.toggle('wait', !flying && !crashing);
+  $('stage').classList.toggle('boom', crashing);
+  if (crashing) {
+    $('big').textContent = st.crash.toFixed(2) + 'x';
+    $('sub').textContent = 'CRASH! Plane ud gaya';
+  } else if (flying) {
+    $('big').textContent = m.toFixed(2) + 'x'; $('big').style.color = m < 5 ? '#fff' : `hsl(${145 + Math.min((m - 5) / 15, 1) * 135},80%,70%)`;
+    $('sub').textContent = 'Plane udaan me hai';
+  } else {
+    $('big').textContent = Math.min(10, Math.ceil(Math.max(0, st.waitMs - el) / 1000)); $('big').style.color = '#e9c46a';
+    $('sub').textContent = (st.crash ? 'Crash ' + st.crash.toFixed(2) + 'x par. ' : '') + 'Apni bet lagao';
+  }
+  for (const { act, p, autoBet } of panels) {
+    autoBet();
+    const b = me && me.round === st.round ? me.bets[p] : null;
+    let text = flying ? 'Agle round ka intezar' : 'BET lagao', cls = 'act', off = flying || crashing || !me;
+    if (b && !flying) { text = 'Cancel (' + b.amount + ')'; cls = 'act cancel'; off = false; }
+    else if (b && b.out) { text = 'Nikala ' + b.out.toFixed(2) + 'x : +' + b.win; off = true; }
+    else if (b) { text = 'CASHOUT ' + Math.floor(b.amount * m) + (b.auto ? ' (auto ' + b.auto + 'x)' : ''); cls = 'act cash'; off = false; }
+    if (act.textContent !== text) act.textContent = text;
+    if (act.className !== cls) act.className = cls;
+    act.disabled = off;
+  }
+}
+
+async function loadAdmin() {
+  if (!token) return;
+  let d; try { d = await call('admin-users'); } catch (e) { return toast(e.message); }
+  show('adminLogin', false); show('admin', true); show('who', true);
+  $('uname').textContent = 'Admin';
+  $('stats').textContent = `Total users: ${d.users.length} | Online screens: ${d.online}`;
+  const row = (cells, tag) => { const tr = document.createElement('tr'); cells.forEach(c => { const td = document.createElement(tag); td.append(c); tr.append(td); }); return tr; };
+  const btn = (label, phone, action) => { const b = document.createElement('button'); b.textContent = label; b.onclick = async () => { await call('admin-action', { phone, action }).catch(e => toast(e.message)); loadAdmin(); }; return b; };
+  $('tbl').replaceChildren(row(['Naam', 'Mobile', 'Coins', 'Actions', ''], 'th'), ...d.users.map(u =>
+    row([u.name, u.phone, String(u.balance), btn('Reset coins', u.phone, 'reset'), btn(u.blocked ? 'Unblock' : 'Block', u.phone, 'block')], 'td')));
+}
+form('fAdmin', async d => { setToken((await call('admin-login', d)).token); loadAdmin(); });
+
+function enter() { show('auth', false); show('game', true); show('who', true); connect(); }
+if (isAdmin) { show(token ? 'admin' : 'adminLogin', true); loadAdmin(); setInterval(() => token && loadAdmin(), 10000); }
+else { token ? enter() : show('auth', true); draw(); }
+</script>
+</body>
+</html>
