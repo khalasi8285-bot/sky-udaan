@@ -5,9 +5,9 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const CFG = {
   START_BALANCE: 10000,
   WAIT_MS: 12000,        // 2 sec crash effect + 10 sec ginti
-  LOW_CHANCE: 0.35,      // 35% round 3x se neeche
-  HIGH_SPREAD: 2.0,      // bada karoge to unche number zyada aayenge
-  MAX_X: 50,
+  // JEETNE KE CHANCE: [multiplier, itne % round yahan tak pahunchte hain]
+  ODDS: [[1, 100], [2, 30], [5, 28], [50, 10], [100, 1], [1000, 0.1], [2000, 0.05]],
+  MAX_X: 2000,
   SPEED: 0.15,           // multiplier badhne ki speed
   MIN_BET: 10, MAX_BET: 5000
 };
@@ -104,10 +104,15 @@ function fail(msg, code = 400) { const e = new Error(msg); e.code = code; throw 
 /* ===== GAME (sirf server decide karta hai, isliye sabko same dikhta hai) ===== */
 const rnd = () => crypto.randomInt(0, 1e9) / 1e9;
 function newCrashPoint() {
-  const x = rnd() < CFG.LOW_CHANCE
-    ? 1 + rnd() * 2                                        // 1.00x - 2.99x
-    : 3 + -Math.log(1 - rnd()) * CFG.HIGH_SPREAD;          // 3x+, unche number bahut kam
-  return Math.floor(Math.min(x, CFG.MAX_X) * 100) / 100;
+  const u = rnd() * 100;
+  for (let i = 1; i < CFG.ODDS.length; i++) {
+    const [x1, p1] = CFG.ODDS[i - 1], [x2, p2] = CFG.ODDS[i];
+    if (u >= p2) {
+      const x = x1 * Math.pow(x2 / x1, Math.log(p1 / u) / Math.log(p1 / p2));
+      return Math.floor(x * 100) / 100;
+    }
+  }
+  return CFG.MAX_X;
 }
 const game = { phase: 'waiting', round: 1, since: Date.now(), crash: 0 };
 let bets = new Map();                 // "phone:panel" -> bet

@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Sky Udaan - Learning Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@600&family=Outfit:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0b1020;--card:#151d33;--line:#2a3555;--text:#eef2ff;--mute:#9aa6c7;--gold:#e9c46a;--green:#22a861;--orange:#e8890c;--red:#e5484d}
 *{box-sizing:border-box;margin:0;padding:0}
@@ -43,12 +44,25 @@ label input{width:18px;height:18px}
 .act.cash{background:var(--orange)}.act.cancel{background:var(--red)}
 #msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);background:#fff;color:#111;border-radius:10px;padding:10px 16px;width:max-content;max-width:92vw;z-index:9;font-weight:600}
 .scroll{overflow-x:auto}table{width:100%;border-collapse:collapse}td,th{padding:8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+body{font-family:Outfit,system-ui,sans-serif;background:radial-gradient(circle at 15% 0,#2b1d5c 0,transparent 45%),radial-gradient(circle at 100% 30%,#0d3b4f 0,transparent 45%),#090b18;background-attachment:fixed}
+h1{font:800 26px Outfit,system-ui,sans-serif;background:linear-gradient(90deg,#ff6b8b,#ffd166,#4ade80,#a78bfa,#ff6b8b);background-size:300%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 8s linear infinite;line-height:1.1}
+@keyframes flow{to{background-position:300%}}
+.by{font:600 15px Caveat,cursive;color:var(--mute);display:block;margin-left:34px}
+.card{background:linear-gradient(160deg,rgba(40,48,92,.75),rgba(18,22,44,.85));border-color:rgba(167,139,250,.25);border-radius:18px;box-shadow:0 8px 30px rgba(0,0,0,.35)}
+.stage{border-radius:20px;border-color:rgba(167,139,250,.35);background:linear-gradient(180deg,#070818,#171a45 70%,#2a2160);box-shadow:0 0 35px rgba(124,92,255,.25)}
+#big{text-shadow:0 0 28px currentColor}
+button{border-radius:12px;transition:transform .1s,filter .2s}button:active{transform:scale(.96)}button:hover{filter:brightness(1.15)}
+.act{font-size:17px;letter-spacing:.5px;background:linear-gradient(135deg,#34d399,#059669);box-shadow:0 4px 18px rgba(16,185,129,.35)}
+.act.cash{background:linear-gradient(135deg,#fbbf24,#f97316);color:#231000;box-shadow:0 4px 22px rgba(249,115,22,.5);animation:pulse 1s infinite}
+.act.cancel{background:linear-gradient(135deg,#fb7185,#e11d48)}
+.act:disabled{box-shadow:none;animation:none}
+@keyframes pulse{50%{filter:brightness(1.2)}}
 </style>
 </head>
 <body>
 <div class="wrap">
 <header>
-  <h1>&#9992; Sky Udaan<small style="display:block;font:italic 12px system-ui,sans-serif;color:var(--mute);letter-spacing:1px;margin-left:30px">by khalasi krish</small></h1>
+  <div><h1>&#9992; Sky Udaan</h1><span class="by">by khalasi krish</span></div>
   <div id="who" class="hide"><span id="uname"></span> &nbsp;<b id="bal" style="color:var(--gold)"></b> &nbsp;<button id="logout">Logout</button></div>
 </header>
 
@@ -181,6 +195,12 @@ const panels = [0, 1, 2].map(p => {
   <button class="act"></button>`;
   $('bets').append(el);
   const q = s => el.querySelector(s), amt = q('.amt'), act = q('.act');
+  // is panel ki settings browser me save rehti hain (refresh ke baad bhi)
+  const FIELDS = ['.amt', '.autobet', '.on', '.auto'], SKEY = 'panel' + p;
+  const keep = () => { try { localStorage.setItem(SKEY, JSON.stringify(FIELDS.map(s => q(s).type === 'checkbox' ? q(s).checked : q(s).value))); } catch {} };
+  try { JSON.parse(localStorage.getItem(SKEY))?.forEach((v, i) => { const f = q(FIELDS[i]); if (f.type === 'checkbox') f.checked = v; else f.value = v; }); } catch {}
+  q('.auto').disabled = !q('.on').checked;
+  el.addEventListener('input', keep); el.addEventListener('change', keep); el.addEventListener('click', keep);
   q('.minus').onclick = () => amt.value = Math.max(10, +amt.value - 10);
   q('.plus').onclick = () => amt.value = Math.min(5000, +amt.value + 10);
   el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => amt.value = b.dataset.v);
@@ -197,7 +217,7 @@ const panels = [0, 1, 2].map(p => {
     if (me.round === st.round && me.bets[p]) return;
     busy = true;
     try { await place(); }
-    catch (e) { if (!e.message.includes('lag chuki')) { box.checked = false; toast('Auto bet band: ' + e.message); } }
+    catch (e) { if (/Coins kam|beech/.test(e.message)) { box.checked = false; keep(); toast('Auto bet band: ' + e.message); } }
     busy = false;
   };
   act.onclick = async () => {
@@ -228,6 +248,15 @@ function explode(W, H, el) {
   plane(x + t * 40, y + t * t * (H - y + 40), Math.min(1, W / 500) + .1, t * 7);   // ghoomta hua girta plane
   g.globalAlpha = 1;
 }
+// red (1x) -> green (5x) -> purple (20x+)
+const trailHue = m => m < 5 ? (m - 1) / 4 * 145 : 145 + Math.min((m - 5) / 15, 1) * 135;
+function stars(W, H, t) {
+  for (let i = 0; i < 45; i++) {
+    const x = ((i * 137 - t * (.01 + (i % 3) * .012)) % W + W) % W, y = (i * 89) % H;
+    g.fillStyle = 'rgba(255,255,255,' + (.2 + (i % 4) * .15) + ')';
+    g.fillRect(x, y, 1 + i % 2, 1 + i % 2);
+  }
+}
 function plane(x, y, s, a) {
   g.save(); g.translate(x, y); g.rotate(a); g.scale(s, s); g.fillStyle = '#e9c46a';
   g.beginPath(); g.ellipse(0, 0, 32, 7, 0, 0, 7); g.fill();
@@ -247,10 +276,12 @@ function draw() {
   const crashing = !flying && !!st.crash && el < CRASH_MS;
   const x = 30 + k * (W - 90), bob = flying && k === 1 ? Math.sin(el / 350) * 10 : 0;
   const y = H - 30 - k * k * (H - 90) + bob;
+  stars(W, H, flying ? el * 3 : performance.now() * .3);
+  const h = trailHue(m);
   if (crashing) explode(W, H, el);
   else {
-    g.beginPath(); g.moveTo(0, H); g.quadraticCurveTo(x * .6, H, x, y); g.strokeStyle = '#e5484d'; g.lineWidth = 3; g.stroke();
-    g.lineTo(x, H); g.fillStyle = 'rgba(229,72,77,.18)'; g.fill();
+    g.beginPath(); g.moveTo(0, H); g.quadraticCurveTo(x * .6, H, x, y); g.strokeStyle = `hsl(${h},90%,60%)`; g.lineWidth = 4; g.shadowColor = g.strokeStyle; g.shadowBlur = 16; g.stroke(); g.shadowBlur = 0;
+    g.lineTo(x, H); g.fillStyle = `hsla(${h},90%,55%,.25)`; g.fill();
     plane(x + 12, y - 4, Math.min(1, W / 500) + .1, -.25 * k);
   }
   $('stage').classList.toggle('wait', !flying && !crashing);
@@ -259,7 +290,7 @@ function draw() {
     $('big').textContent = st.crash.toFixed(2) + 'x';
     $('sub').textContent = 'CRASH! Plane ud gaya';
   } else if (flying) {
-    $('big').textContent = m.toFixed(2) + 'x'; $('big').style.color = m < 5 ? '#fff' : `hsl(${145 + Math.min((m - 5) / 15, 1) * 135},80%,70%)`;
+    $('big').textContent = m.toFixed(2) + 'x'; $('big').style.color = `hsl(${h},90%,72%)`;
     $('sub').textContent = 'Plane udaan me hai';
   } else {
     $('big').textContent = Math.min(10, Math.ceil(Math.max(0, st.waitMs - el) / 1000)); $('big').style.color = '#e9c46a';
