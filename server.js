@@ -5,7 +5,7 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const CFG = {
   START_BALANCE: 10000,
   WAIT_MS: 12000,        // 2 sec crash effect + 10 sec ginti
-  RTP: 90,               // har 100 coins me se average kitne wapas. Chance = RTP / x
+  RTP: 70,               // har 100 coins me se average kitne wapas. Chance = RTP / x
   MAX_X: 2000,
   SPEED: 0.15,           // multiplier badhne ki speed
   MIN_BET: 10, MAX_BET: 5000
