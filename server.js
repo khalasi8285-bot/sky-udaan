@@ -9,7 +9,7 @@ const CFG = {
   ONE_CHANCE: 5,         // har 100 me se kitne round 1.00x par crash               // har 100 coins me se average kitne wapas. Chance = RTP / x
   MAX_X: 10000000,
   SPEED: 0.15,           // multiplier badhne ki speed
-  MIN_BET: 10, MAX_BET: 5000
+  MIN_BET: 10           // upar ki limit nahi: jitna balance, utni bet
 };
 
 const PORT = process.env.PORT || 3000;
@@ -217,7 +217,7 @@ const api = {
     const panel = Number(b.panel), amount = Number(b.amount), auto = b.auto ? Number(b.auto) : null;
     if (![0, 1, 2].includes(panel)) fail('Galat panel');
     if (game.phase !== 'waiting') fail('Agle round ka intezar karo');
-    if (!Number.isInteger(amount) || amount < CFG.MIN_BET || amount > CFG.MAX_BET) fail(`Bet ${CFG.MIN_BET} se ${CFG.MAX_BET} coins ke beech rakho`);
+    if (!Number.isSafeInteger(amount) || amount < CFG.MIN_BET) fail(`Kam se kam ${CFG.MIN_BET} coins ki poori bet lagao`);
     if (auto !== null && !(auto >= 1.01 && auto <= CFG.MAX_X)) fail(`Auto cashout 1.01 se ${CFG.MAX_X} ke beech rakho`);
     if (bets.has(phone + ':' + panel)) fail('Is panel me bet lag chuki hai');
     if (u.balance < amount) fail('Coins kam hain');
@@ -255,6 +255,11 @@ const api = {
     const u = users.get(String(b.phone));
     if (!u) fail('User nahi mila');
     if (b.action === 'reset') u.balance = CFG.START_BALANCE;
+    else if (b.action === 'set') {
+      const n = Number(b.amount);
+      if (!Number.isInteger(n) || n < 0 || n > 1e9) fail('0 se 100 crore ke beech poora number daalo');
+      u.balance = n;
+    }
     else if (b.action === 'block') { u.blocked = !u.blocked; u.ver++; }
     else fail('Galat action');
     dirty.add(String(b.phone)); await save(); pushMe(String(b.phone)); return {};

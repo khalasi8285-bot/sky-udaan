@@ -188,8 +188,8 @@ function color(x) { const t = Math.min(Math.max((x - 5) / 15, 0), 1); return `hs
 
 const panels = [0, 1, 2].map(p => {
   const el = document.createElement('div'); el.className = 'card';
-  el.innerHTML = `<div class="row"><button class="minus">-</button><input class="amt" type="number" inputmode="numeric" value="100" min="10" max="5000"><button class="plus">+</button></div>
-  <div class="row chips">${[100, 200, 500, 1000].map(v => `<button data-v="${v}">${v}</button>`).join('')}</div>
+  el.innerHTML = `<div class="row"><button class="minus">-</button><input class="amt" type="number" inputmode="numeric" value="100" min="10"><button class="plus">+</button></div>
+  <div class="row chips">${[100, 500, 1000, 5000].map(v => `<button data-v="${v}">${v}</button>`).join('')}<button class="all">MAX</button></div>
   <div class="row"><label><input type="checkbox" class="autobet">Auto bet (har round)</label></div>
   <div class="row"><label><input type="checkbox" class="on">Auto cashout</label><input class="auto" type="number" inputmode="decimal" step="0.1" min="1.01" value="2.00" disabled></div>
   <button class="act"></button>`;
@@ -202,8 +202,9 @@ const panels = [0, 1, 2].map(p => {
   q('.auto').disabled = !q('.on').checked;
   el.addEventListener('input', keep); el.addEventListener('change', keep); el.addEventListener('click', keep);
   q('.minus').onclick = () => amt.value = Math.max(10, +amt.value - 10);
-  q('.plus').onclick = () => amt.value = Math.min(5000, +amt.value + 10);
+  q('.plus').onclick = () => amt.value = +amt.value + 10;
   el.querySelectorAll('[data-v]').forEach(b => b.onclick = () => amt.value = b.dataset.v);
+  q('.all').onclick = () => { if (me) amt.value = me.balance; };
   q('.on').onchange = e => q('.auto').disabled = !e.target.checked;
   let busy = false, lastRound = 0;
   const place = () => call('bet', { panel: p, amount: +amt.value, auto: q('.on').checked ? +q('.auto').value : null });
@@ -217,7 +218,7 @@ const panels = [0, 1, 2].map(p => {
     if (me.round === st.round && me.bets[p]) return;
     busy = true;
     try { await place(); }
-    catch (e) { if (/Coins kam|beech/.test(e.message)) { box.checked = false; keep(); toast('Auto bet band: ' + e.message); } }
+    catch (e) { if (/Coins kam|Kam se kam/.test(e.message)) { box.checked = false; keep(); toast('Auto bet band: ' + e.message); } }
     busy = false;
   };
   act.onclick = async () => {
@@ -317,8 +318,12 @@ async function loadAdmin() {
   $('stats').textContent = `Total users: ${d.users.length} | Online screens: ${d.online}`;
   const row = (cells, tag) => { const tr = document.createElement('tr'); cells.forEach(c => { const td = document.createElement(tag); td.append(c); tr.append(td); }); return tr; };
   const btn = (label, phone, action) => { const b = document.createElement('button'); b.textContent = label; b.onclick = async () => { await call('admin-action', { phone, action }).catch(e => toast(e.message)); loadAdmin(); }; return b; };
-  $('tbl').replaceChildren(row(['Naam', 'Mobile', 'Coins', 'Actions', ''], 'th'), ...d.users.map(u =>
-    row([u.name, u.phone, String(u.balance), btn('Reset coins', u.phone, 'reset'), btn(u.blocked ? 'Unblock' : 'Block', u.phone, 'block')], 'td')));
+  const setBtn = u => { const b = document.createElement('button'); b.textContent = 'Set coins'; b.onclick = async () => {
+    const v = prompt(u.name + ' ke kitne coins rakhne hain?', u.balance);
+    if (v === null || v.trim() === '') return;
+    await call('admin-action', { phone: u.phone, action: 'set', amount: Number(v) }).catch(e => toast(e.message)); loadAdmin(); }; return b; };
+  $('tbl').replaceChildren(row(['Naam', 'Mobile', 'Coins', 'Actions', '', ''], 'th'), ...d.users.map(u =>
+    row([u.name, u.phone, String(u.balance), setBtn(u), btn('Reset coins', u.phone, 'reset'), btn(u.blocked ? 'Unblock' : 'Block', u.phone, 'block')], 'td')));
 }
 form('fAdmin', async d => { setToken((await call('admin-login', d)).token); loadAdmin(); });
 
