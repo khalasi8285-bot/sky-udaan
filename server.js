@@ -5,8 +5,9 @@ const http = require('http'), fs = require('fs'), path = require('path'), crypto
 const CFG = {
   START_BALANCE: 10000,
   WAIT_MS: 12000,        // 2 sec crash effect + 10 sec ginti
-  RTP: 70,               // har 100 coins me se average kitne wapas. Chance = RTP / x
-  MAX_X: 2000,
+  RTP: 95,
+  ONE_CHANCE: 5,         // har 100 me se kitne round 1.00x par crash               // har 100 coins me se average kitne wapas. Chance = RTP / x
+  MAX_X: 10000000,
   SPEED: 0.15,           // multiplier badhne ki speed
   MIN_BET: 10, MAX_BET: 5000
 };
@@ -103,9 +104,12 @@ function fail(msg, code = 400) { const e = new Error(msg); e.code = code; throw 
 /* ===== GAME (sirf server decide karta hai, isliye sabko same dikhta hai) ===== */
 const rnd = () => crypto.randomInt(0, 1e9) / 1e9;
 function newCrashPoint() {
-  // x tak pahunchne ka chance = RTP / x, isliye har auto cashout par average wapsi ek jaisi
-  const x = CFG.RTP / 100 / (1 - rnd());
-  return Math.floor(Math.max(1, Math.min(x, CFG.MAX_X)) * 100) / 100;
+  const v = 1 - rnd(), one = 1 - CFG.ONE_CHANCE / 100, two = CFG.RTP / 200;
+  if (v > one) return 1;                       // seedha 1.00x par crash
+  const x = v > two
+    ? 1.01 * Math.pow(one / v, Math.log(2 / 1.01) / Math.log(one / two))   // 1.01x - 2x
+    : CFG.RTP / 100 / v;                       // 2x se upar: chance = RTP / x
+  return Math.floor(Math.min(x, CFG.MAX_X) * 100) / 100;
 }
 const game = { phase: 'waiting', round: 1, since: Date.now(), crash: 0 };
 let bets = new Map();                 // "phone:panel" -> bet
